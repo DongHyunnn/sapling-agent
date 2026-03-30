@@ -8,9 +8,12 @@ from typing import Any, Mapping
 from sapling.config.loader import load_settings
 from sapling.storage import apply_migrations, default_db_path, open_db
 from sapling.storage.repositories import (
+    create_checkpoint,
     create_session,
     create_task,
+    focus_session,
     get_resume_snapshot,
+    pin_primary_session,
     resolve_workspace,
     write_resume_snapshot,
 )
@@ -46,6 +49,7 @@ def command_start(args: argparse.Namespace) -> int:
         last_active_artifacts=[],
         blockers=[],
     )
+    focus_session(conn, workspace["id"], session["id"])
     _json(
         {
             "workspace_id": workspace["id"],
@@ -68,7 +72,38 @@ def command_resume(args: argparse.Namespace) -> int:
     if snapshot is None:
         _json({"error": "resume_not_available", "workspace_id": workspace["id"]})
         return 1
+    focus_session(conn, workspace["id"], snapshot["selected_session_id"])
     _json(snapshot)
+    return 0
+
+
+def command_focus(args: argparse.Namespace) -> int:
+    workspace_path = _workspace_path(args.workspace)
+    conn = open_db(default_db_path(workspace_path))
+    apply_migrations(conn)
+    workspace = resolve_workspace(conn, workspace_path)
+    focus_session(conn, workspace["id"], args.session_id)
+    _json({"workspace_id": workspace["id"], "session_id": args.session_id, "focused": True})
+    return 0
+
+
+def command_pin_primary(args: argparse.Namespace) -> int:
+    workspace_path = _workspace_path(args.workspace)
+    conn = open_db(default_db_path(workspace_path))
+    apply_migrations(conn)
+    workspace = resolve_workspace(conn, workspace_path)
+    pin_primary_session(conn, workspace["id"], args.session_id, args.action)
+    _json({"workspace_id": workspace["id"], "session_id": args.session_id, "pinned": args.action == "set"})
+    return 0
+
+
+def command_checkpoint(args: argparse.Namespace) -> int:
+    workspace_path = _workspace_path(args.workspace)
+    conn = open_db(default_db_path(workspace_path))
+    apply_migrations(conn)
+    workspace = resolve_workspace(conn, workspace_path)
+    checkpoint = create_checkpoint(conn, workspace["id"], args.session_id, args.reason, args.note)
+    _json({"workspace_id": workspace["id"], "session_id": args.session_id, "checkpoint_id": checkpoint["id"], "snapshot_id": checkpoint["snapshot_id"]})
     return 0
 
 
@@ -105,6 +140,24 @@ def build_parser() -> argparse.ArgumentParser:
     resume.add_argument("--workspace")
     resume.add_argument("--session-id")
     resume.set_defaults(func=command_resume)
+
+    focus = subparsers.add_parser("focus")
+    focus.add_argument("--workspace")
+    focus.add_argument("--session-id", required=True)
+    focus.set_defaults(func=command_focus)
+
+    pin_primary = subparsers.add_parser("pin-primary")
+    pin_primary.add_argument("--workspace")
+    pin_primary.add_argument("--session-id")
+    pin_primary.add_argument("--action", choices=["set", "clear"], required=True)
+    pin_primary.set_defaults(func=command_pin_primary)
+
+    checkpoint = subparsers.add_parser("checkpoint")
+    checkpoint.add_argument("--workspace")
+    checkpoint.add_argument("--session-id", required=True)
+    checkpoint.add_argument("--reason", required=True)
+    checkpoint.add_argument("--note")
+    checkpoint.set_defaults(func=command_checkpoint)
 
     doctor = subparsers.add_parser("doctor")
     doctor.add_argument("--workspace")

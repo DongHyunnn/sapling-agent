@@ -40,6 +40,48 @@ class CliSmokeTests(unittest.TestCase):
             self.assertEqual(doctor["db_status"], "ok")
             self.assertEqual(doctor["migration_status"], "ok")
 
+    def test_focus_pin_and_checkpoint_flow(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir) / "workspace"
+            workspace.mkdir()
+
+            code, first = _run(["start", "--workspace", str(workspace), "--title", "First session"])
+            self.assertEqual(code, 0)
+
+            code, second = _run(["start", "--workspace", str(workspace), "--title", "Second session"])
+            self.assertEqual(code, 0)
+
+            first_session_id = str(first["session_id"])
+            second_session_id = str(second["session_id"])
+
+            code, focused = _run(["focus", "--workspace", str(workspace), "--session-id", first_session_id])
+            self.assertEqual(code, 0)
+            self.assertTrue(focused["focused"])
+
+            code, resumed = _run(["resume", "--workspace", str(workspace)])
+            self.assertEqual(code, 0)
+            self.assertEqual(resumed["selected_session_id"], first_session_id)
+
+            code, pinned = _run(["pin-primary", "--workspace", str(workspace), "--session-id", second_session_id, "--action", "set"])
+            self.assertEqual(code, 0)
+            self.assertTrue(pinned["pinned"])
+
+            code, resumed = _run(["resume", "--workspace", str(workspace)])
+            self.assertEqual(code, 0)
+            self.assertEqual(resumed["selected_session_id"], second_session_id)
+
+            code, unpinned = _run(["pin-primary", "--workspace", str(workspace), "--action", "clear"])
+            self.assertEqual(code, 0)
+            self.assertFalse(unpinned["pinned"])
+
+            code, checkpoint = _run(["checkpoint", "--workspace", str(workspace), "--session-id", first_session_id, "--reason", "manual"])
+            self.assertEqual(code, 0)
+            self.assertTrue(str(checkpoint["checkpoint_id"]).startswith("chk_"))
+
+            code, resumed = _run(["resume", "--workspace", str(workspace)])
+            self.assertEqual(code, 0)
+            self.assertEqual(resumed["selected_session_id"], second_session_id)
+
 
 if __name__ == "__main__":
     unittest.main()
