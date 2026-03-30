@@ -273,6 +273,11 @@ Required envelope fields:
 - `workspace_id` 는 canonical key 다
 - `path_alias` 와 `host_alias` 는 alias/evidence 다
 
+Slice 3 local implementation note:
+- the first local sidecar landing is **workspace-bound** rather than global multi-workspace indexed resolution
+- in this slice, actual lookup is supported only through local workspace context plus `path_alias`, with optional `workspace_id` verification inside that context
+- `host_alias`, `repo_fingerprint`, and `worktree_id` remain carried fields but are not active lookup keys until a later identity/index slice
+
 Shape:
 - `workspace_id`
 - optional `path_alias`
@@ -281,14 +286,17 @@ Shape:
 - optional `worktree_id`
 
 Resolution rules:
-1. explicit `workspace_id` match
-2. matching `host_alias`
-3. matching normalized `path_alias`
-4. repo fingerprint lookup if available
-5. create new workspace record only in explicit attach/start flows
+1. explicit `workspace_id` match when the local sidecar already has workspace context
+2. matching normalized `path_alias`
+3. create new workspace record only in explicit attach/start flows
+
+Deferred beyond the first local sidecar slice:
+- `host_alias`
+- `repo_fingerprint`
+- `worktree_id`
 
 Conflict rules:
-- if aliases disagree but canonical `workspace_id` exists, canonical id wins
+- if aliases disagree but the current local sidecar can reconcile them inside one workspace context, the reconciled local context wins
 - if alias evidence conflicts and no canonical match exists, the workspace is ambiguous and must not be rebound silently
 
 Request-time rule:
