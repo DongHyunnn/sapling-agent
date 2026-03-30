@@ -23,7 +23,7 @@ class MigrationTests(unittest.TestCase):
                 for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
             }
 
-            self.assertEqual(count, 1)
+            self.assertEqual(count, 2)
             self.assertIn("workspaces", tables)
             self.assertIn("sessions", tables)
             self.assertIn("tasks", tables)
