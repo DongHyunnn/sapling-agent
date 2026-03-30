@@ -1,0 +1,5 @@
+bridges:
+  pi:
+    enabled: true
+  omo:
+    enabled: false

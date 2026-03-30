@@ -1,0 +1,3 @@
+routing:
+  default_mode: sapling
+  static_rules: []
