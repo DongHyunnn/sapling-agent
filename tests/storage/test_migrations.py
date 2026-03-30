@@ -29,6 +29,34 @@ class MigrationTests(unittest.TestCase):
             self.assertIn("tasks", tables)
             self.assertIn("resume_snapshots", tables)
 
+    def test_upgrade_existing_0001_database_to_0002(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "state.db"
+            conn = open_db(db_path)
+
+            initial_sql = (Path(__file__).resolve().parents[2] / "migrations" / "0001_bootstrap.sql").read_text(encoding="utf-8")
+            conn.executescript(initial_sql)
+            conn.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+                ("0001_bootstrap", "2026-03-30T00:00:00+00:00"),
+            )
+            conn.commit()
+
+            apply_migrations(conn)
+
+            count = conn.execute("SELECT COUNT(*) AS count FROM schema_migrations").fetchone()["count"]
+            session_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()
+            }
+            workspace_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(workspaces)").fetchall()
+            }
+
+            self.assertEqual(count, 2)
+            self.assertIn("last_focused_at", session_columns)
+            self.assertIn("primary_session_id", workspace_columns)
+            self.assertIn("primary_pinned_at", workspace_columns)
+
 
 if __name__ == "__main__":
     unittest.main()
