@@ -1,0 +1,19 @@
+{
+  "id": "rule_example_001",
+  "scope": "user+workspace",
+  "state": "probation",
+  "trigger": {
+    "intent": "refactor",
+    "repo_type": "monorepo",
+    "architecture_change": true
+  },
+  "decision": {
+    "selected_runtime": "omo",
+    "selected_mode": "grove",
+    "skills": ["refactor-safe", "qa-checklist"],
+    "verifiers": ["typecheck", "unit_tests", "lsp_diagnostics"]
+  },
+  "confidence": 0.72,
+  "evidence_count": 3,
+  "source_sessions": ["sess_001", "sess_008", "sess_014"]
+}

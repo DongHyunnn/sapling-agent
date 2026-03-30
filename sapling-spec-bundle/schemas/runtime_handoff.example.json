@@ -1,0 +1,17 @@
+{
+  "decision_id": "route_01HXYZ",
+  "task_id": "task_123",
+  "selected_mode": "grove",
+  "selected_runtime": "omo",
+  "session_summary": "Need multi-file refactor with architecture impact.",
+  "active_task_spec": "Refactor routing and fallback boundaries while preserving explicit approval semantics.",
+  "relevant_files": ["src/router.py", "src/config.py"],
+  "workspace_rules": ["Never edit generated files", "Run typecheck before finalize"],
+  "known_pitfalls": ["Do not silently fallback", "Keep session-scoped blocking"],
+  "desired_outcome": "Produce a safe Grove-mode refactor plan and reconciled result.",
+  "verification_requirements": ["typecheck", "unit_tests"],
+  "constraints": {
+    "max_runtime_minutes": 20,
+    "allow_background_agents": true
+  }
+}
