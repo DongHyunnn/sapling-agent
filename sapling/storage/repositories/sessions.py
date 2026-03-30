@@ -18,12 +18,11 @@ def _utc_now() -> str:
 
 def create_session(conn: sqlite3.Connection, workspace_id: str, reuse_active: bool = False) -> SessionRecord:
     if reuse_active:
-        row = conn.execute(
-            "SELECT id FROM sessions WHERE workspace_id = ? AND status = 'active' ORDER BY last_heartbeat_at DESC, id ASC LIMIT 1",
-            (workspace_id,),
-        ).fetchone()
-        if row:
-            return {"id": row["id"], "created": False}
+        from sapling.storage.repositories.resume import select_preferred_session_id
+
+        preferred_session_id = select_preferred_session_id(conn, workspace_id)
+        if preferred_session_id is not None:
+            return {"id": preferred_session_id, "created": False}
 
     session_id = f"sess_{uuid.uuid4().hex[:12]}"
     now = _utc_now()

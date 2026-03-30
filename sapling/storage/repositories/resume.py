@@ -96,6 +96,19 @@ def _select_workspace_head(conn: sqlite3.Connection, workspace_id: str) -> sqlit
     return row
 
 
+def select_preferred_session_id(conn: sqlite3.Connection, workspace_id: str) -> str | None:
+    row = _select_workspace_head(conn, workspace_id)
+    if row is not None:
+        return row["session_id"]
+    active = conn.execute(
+        "SELECT id FROM sessions WHERE workspace_id = ? AND status = 'active' ORDER BY last_heartbeat_at DESC, id ASC LIMIT 1",
+        (workspace_id,),
+    ).fetchone()
+    if active is None:
+        return None
+    return active["id"]
+
+
 def write_resume_snapshot(
     conn: sqlite3.Connection,
     workspace_id: str,
