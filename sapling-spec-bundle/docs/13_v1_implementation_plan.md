@@ -90,6 +90,7 @@ Deliver:
 Interpretation:
 - Slice 3 defines transport-level request/response contracts and adapter plumbing
 - It does not by itself imply that all business behavior behind those endpoints is already fully implemented
+- The first shipping landing is a loopback, workspace-bound sidecar adapter; global multi-workspace identity indexing is deferred
 
 QA:
 - request/response payloads validate against contract
