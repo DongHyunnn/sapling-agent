@@ -23,3 +23,13 @@ def create_task(conn: sqlite3.Connection, workspace_id: str, session_id: str, ti
     )
     conn.commit()
     return {"id": task_id, "title": title}
+
+
+def get_latest_task(conn: sqlite3.Connection, workspace_id: str, session_id: str) -> TaskRecord | None:
+    row = conn.execute(
+        "SELECT id, title FROM tasks WHERE workspace_id = ? AND session_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+        (workspace_id, session_id),
+    ).fetchone()
+    if row is None:
+        return None
+    return {"id": row["id"], "title": row["title"]}

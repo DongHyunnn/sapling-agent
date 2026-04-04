@@ -12,6 +12,15 @@ class SessionRecord(TypedDict):
     created: bool
 
 
+class SessionStateRecord(TypedDict):
+    id: str
+    workspace_id: str
+    status: str
+    started_at: str
+    last_heartbeat_at: str
+    last_focused_at: str | None
+
+
 def _utc_now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -53,3 +62,20 @@ def focus_session(conn: sqlite3.Connection, workspace_id: str, session_id: str, 
         ),
     )
     conn.commit()
+
+
+def get_session(conn: sqlite3.Connection, workspace_id: str, session_id: str) -> SessionStateRecord | None:
+    row = conn.execute(
+        "SELECT id, workspace_id, status, started_at, last_heartbeat_at, last_focused_at FROM sessions WHERE id = ? AND workspace_id = ?",
+        (session_id, workspace_id),
+    ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": row["id"],
+        "workspace_id": row["workspace_id"],
+        "status": row["status"],
+        "started_at": row["started_at"],
+        "last_heartbeat_at": row["last_heartbeat_at"],
+        "last_focused_at": row["last_focused_at"],
+    }

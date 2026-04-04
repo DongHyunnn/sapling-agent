@@ -23,13 +23,14 @@ class MigrationTests(unittest.TestCase):
                 for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
             }
 
-            self.assertEqual(count, 2)
+            self.assertEqual(count, 3)
             self.assertIn("workspaces", tables)
             self.assertIn("sessions", tables)
             self.assertIn("tasks", tables)
             self.assertIn("resume_snapshots", tables)
+            self.assertIn("fallback_events", tables)
 
-    def test_upgrade_existing_0001_database_to_0002(self) -> None:
+    def test_upgrade_existing_0001_database_to_latest(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             db_path = Path(temp_dir) / "state.db"
             conn = open_db(db_path)
@@ -52,10 +53,19 @@ class MigrationTests(unittest.TestCase):
                 row["name"] for row in conn.execute("PRAGMA table_info(workspaces)").fetchall()
             }
 
-            self.assertEqual(count, 2)
+            runtime_run_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(runtime_runs)").fetchall()
+            }
+            routing_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(routing_decisions)").fetchall()
+            }
+
+            self.assertEqual(count, 3)
             self.assertIn("last_focused_at", session_columns)
             self.assertIn("primary_session_id", workspace_columns)
             self.assertIn("primary_pinned_at", workspace_columns)
+            self.assertIn("completed_at", runtime_run_columns)
+            self.assertIn("matched_rule_ids", routing_columns)
 
 
 if __name__ == "__main__":
