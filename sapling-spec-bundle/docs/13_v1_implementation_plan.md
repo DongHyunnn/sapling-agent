@@ -31,6 +31,12 @@ Out of scope:
 - unrestricted sidecar tool execution
 - broad UI dashboard beyond the v1 surface
 
+## Adaptation Boundaries
+
+- Meta-Harness lessons enter through replay, handoff validation, and evaluation harness design.
+- Claude Code lessons enter through bridge ergonomics, extension declaration, hook/command/skill packaging, and thin host adapter surfaces.
+- Sapling’s sidecar-owned memory, routing, growth, and writeback remain unchanged by those adaptations.
+
 ## Build Order
 
 ### Slice 1 — Storage Foundation
@@ -86,6 +92,7 @@ Deliver:
 - `candidates.review`
 - `checkpoint.create`
 - stable result payloads and reason/error code enums
+- bridge capability loading and extension contribution declaration
 
 Interpretation:
 - Slice 3 defines transport-level request/response contracts and adapter plumbing
@@ -103,6 +110,7 @@ QA:
 - `resume.get` supports explicit session resume and workspace-head resume without requiring a pre-existing `session_id`
 - list operations return typed item shapes, including candidate revisions
 - reducer-driving focus/pin signals are available through the host-neutral API
+- bridge capability descriptors are visible to the sidecar without moving memory/routing ownership into the host adapter
 
 ### Slice 4 — Pi Runtime and Context
 
@@ -143,6 +151,7 @@ Deliver:
 - runtime run recording for explain lookup
 - `apps/sapling-api/*`
 - `sapling/bridges/gateway_bridge/*`
+- declarative extension contribution loading for commands/hooks/agents/skills/MCP descriptors
 
 QA:
 - CLI can start or attach a session
@@ -152,6 +161,7 @@ QA:
 - explain returns `reason_code` and `short_reason`
 - doctor returns structured top-level status fields
 - API/gateway surface is explicitly mapped to the part_07 deliverable boundary
+- extension declarations are bridge-visible but do not own memory, routing, or growth logic
 
 ### Slice 7 — Candidate and Convention Lifecycle
 
@@ -173,6 +183,9 @@ Deliver:
 - health/report surfaces needed for v1
 - replay harness for resume, routing, fallback, and candidate lifecycle
 - golden contract tests
+- bridge capability mismatch fixtures
+- handoff fidelity fixtures
+- extension declaration safety fixtures
 
 QA:
 - deterministic replay passes with frozen IDs/timestamps
@@ -181,6 +194,8 @@ QA:
 - escalation recording remains internally auditable if implemented in the first slice
 - workspace resume head selection is deterministic under concurrent session fixtures
 - focus and primary-pin events deterministically affect workspace resume head selection
+- handoff artifacts are replayable from sidecar-owned data
+- bridge and extension safety failures are visible in structured evaluation output
 
 ### Slice 9 — Grove Handoff
 
@@ -257,6 +272,9 @@ Required harnesses:
 - fallback/escalation event-flow tests
 - candidate lifecycle tests
 - routing decision replay tests
+- bridge capability mismatch tests
+- handoff fidelity replay fixtures
+- extension declaration safety tests
 
 Rules:
 - freeze timestamps and IDs in fixtures

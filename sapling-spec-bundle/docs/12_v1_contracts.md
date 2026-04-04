@@ -22,6 +22,13 @@
 - fallback 은 자동이 아니라 **explicit confirmation** 이다.
 - candidate promotion 은 **user-only** 다.
 
+## External Lessons Boundary Rules
+
+- Meta-Harness-derived ideas apply only to replay, handoff validation, evaluation fixtures, and improvement harnesses.
+- Claude Code-derived ideas apply only to bridge ergonomics, extension declaration, command surfaces, hook surfaces, and plugin packaging patterns.
+- Neither source may move memory, routing, growth, or writeback ownership away from the Sapling sidecar.
+- Any imported pattern must pass through typed Sapling-native contracts rather than introduce a second source of truth.
+
 ## Core Schemas
 
 ### `ResumeSnapshot`
@@ -106,6 +113,7 @@ Rules:
 - explain surface 는 `decision_id` 기준으로 조회 가능해야 한다
 - fallback / escalation reason 은 typed reason code 를 가진다
 - audit log 와 replay 가 가능해야 한다
+- `selected_runtime=host` 는 host-delegation outcome 이며 새 routing mode 를 추가하지 않는다
 
 ### `Task`
 
@@ -505,7 +513,7 @@ Required config files:
 Minimum ownership rules:
 - `routing.yaml` owns static configured rule IDs and default threshold overrides
 - `memory.yaml` owns writeback/debounce/decay defaults
-- `bridges.yaml` owns host/sidecar bridge configuration
+- `bridges.yaml` owns host/sidecar bridge configuration plus extension contribution descriptors
 - `models.yaml` owns provider/model aliases and capabilities available to Sapling
 - `verifiers.yaml` owns named verifier bundles and policy hooks
 
@@ -539,11 +547,96 @@ Required:
 
 Optional:
 - `constraints`
+- `source_snapshot_id`
+- `source_run_id`
+- `trace_artifact_refs`
 
 Rules:
 - `decision_id` is the unique correlation key for matching Grove handoff, execution, and reconciliation to one routing decision
 - if Grove execution is included in the first shipping slice, this object is the normative runtime payload
 - if Grove execution is deferred, this object may remain recorded/example-only while Grove stays a routing outcome without executed handoff
+- handoff payloads must be replayable from sidecar-owned artifacts without relying on hidden host-only state
+
+### `BridgeCapability`
+
+v1 status: typed contract for host adapter and extension-facing bridge declaration.
+
+Required:
+- `bridge_id`
+- `host_family`
+- `transport`
+- `capability_kinds`
+- `host_brokered_execution`
+
+Optional:
+- `command_refs`
+- `hook_refs`
+- `agent_refs`
+- `skill_refs`
+- `mcp_refs`
+
+Rules:
+- bridge capability describes what the host adapter can expose, not what it owns durably
+- bridge capability cannot redefine routing modes or durable memory ownership
+
+### `ExtensionContribution`
+
+v1 status: typed declaration for host-scoped extension surfaces.
+
+Required:
+- `contribution_id`
+- `bridge_id`
+- `kind`
+- `name`
+- `enabled`
+
+Optional:
+- `entry_ref`
+- `allowed_tools`
+- `notes`
+
+Rules:
+- `kind` is limited in v1 to `command`, `hook`, `agent`, `skill`, or `mcp_server`
+- extension contributions remain declarative in v1
+- extension contributions must not own memory, routing, growth, or writeback behavior
+
+### `ReplayFixture`
+
+v1 status: typed deterministic fixture for replay and evaluation harnesses.
+
+Required:
+- `fixture_id`
+- `fixture_type`
+- `input_refs`
+- `frozen_ids`
+- `frozen_timestamps`
+- `expected_outputs`
+
+Optional:
+- `expected_errors`
+- `artifact_refs`
+
+Rules:
+- replay fixtures must be deterministic and sidecar-replayable
+- replay fixtures may target resume, routing, fallback, handoff, bridge capability, or extension safety behavior
+
+### `ReplayResult`
+
+v1 status: typed outcome record for replay harness execution.
+
+Required:
+- `fixture_id`
+- `passed`
+- `mismatch_count`
+
+Optional:
+- `mismatches`
+- `artifact_refs`
+- `notes`
+
+Rules:
+- replay results are append-only evaluation artifacts
+- replay failures must be explainable from preserved mismatch data, not prose-only summaries
 
 ### `KnowhowRule`
 
@@ -799,6 +892,10 @@ The v1 contract layer is incomplete unless the following are testable:
 - routing decision explainability and reason codes
 - session-local snapshot vs derived workspace resume head behavior
 - idempotent append-then-merge reducer behavior
+- bridge capability mismatch reporting
+- extension contribution declaration safety checks
+- `RuntimeHandoff` replayability from sidecar-owned artifacts
+- deterministic replay fixture execution for named fixture classes
 
 ## Out of Scope for v1
 
