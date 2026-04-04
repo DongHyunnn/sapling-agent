@@ -1,3 +1,5 @@
 memory:
   resume_limit: 1
   state_dir_name: .sapling
+  decay_delta: 0.05
+  stale_threshold: 0.5

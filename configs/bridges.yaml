@@ -1,5 +1,25 @@
 bridges:
   pi:
     enabled: true
+    host_family: opencode
+    transport: loopback-http
+    capability_kinds:
+      - command
+      - hook
+      - agent
+      - skill
+      - mcp_server
+    host_brokered_execution: true
+    contributions: []
   omo:
     enabled: false
+    host_family: opencode
+    transport: loopback-http
+    capability_kinds:
+      - command
+      - hook
+      - agent
+      - skill
+      - mcp_server
+    host_brokered_execution: true
+    contributions: []

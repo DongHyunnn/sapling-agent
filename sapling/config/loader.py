@@ -19,3 +19,11 @@ def load_settings() -> dict[str, Any]:
             settings[path.stem] = yaml.safe_load(handle) or {}
 
     return settings
+
+
+def load_static_rule_ids() -> list[str]:
+    settings = load_settings()
+    routing = settings.get("routing", {})
+    routing_config = routing.get("routing", {})
+    static_rules = routing_config.get("static_rules", [])
+    return sorted(str(rule_id) for rule_id in static_rules)
