@@ -1,21 +1,18 @@
 from __future__ import annotations
 
 import argparse
+from importlib import import_module
 import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from sapling.config.loader import load_settings
-from sapling.storage import apply_migrations, default_db_path, open_db
-from sapling.storage.repositories import (
+from .core.sessions.lifecycle import resume_session, start_session
+from .storage import apply_migrations, default_db_path, open_db
+from .storage.repositories import (
     create_checkpoint,
-    create_session,
-    create_task,
     focus_session,
-    get_resume_snapshot,
     pin_primary_session,
     resolve_workspace,
-    write_resume_snapshot,
 )
 
 
@@ -29,50 +26,16 @@ def _workspace_path(raw: str | None) -> Path:
 
 def command_start(args: argparse.Namespace) -> int:
     workspace_path = _workspace_path(args.workspace)
-    conn = open_db(default_db_path(workspace_path))
-    apply_migrations(conn)
-    workspace = resolve_workspace(conn, workspace_path)
-    session = create_session(conn, workspace["id"], reuse_active=args.reuse_active)
-    task = create_task(conn, workspace["id"], session["id"], args.title)
-    snapshot = write_resume_snapshot(
-        conn,
-        workspace_id=workspace["id"],
-        session_id=session["id"],
-        resume_reason="manual_resume",
-        task_summary=args.title,
-        recommended_next_steps=[
-            "Run sapling resume to restore the latest snapshot",
-            "Run sapling doctor to inspect local bootstrap health",
-        ],
-        open_questions=[],
-        last_active_files=[],
-        last_active_artifacts=[],
-        blockers=[],
-    )
-    focus_session(conn, workspace["id"], session["id"])
-    _json(
-        {
-            "workspace_id": workspace["id"],
-            "workspace_created": workspace["created"],
-            "session_id": session["id"],
-            "session_created": session["created"],
-            "task_id": task["id"],
-            "snapshot_id": snapshot["id"],
-        }
-    )
+    _json(start_session(workspace_path, args.title, reuse_active=args.reuse_active))
     return 0
 
 
 def command_resume(args: argparse.Namespace) -> int:
     workspace_path = _workspace_path(args.workspace)
-    conn = open_db(default_db_path(workspace_path))
-    apply_migrations(conn)
-    workspace = resolve_workspace(conn, workspace_path)
-    snapshot = get_resume_snapshot(conn, workspace["id"], args.session_id)
+    snapshot = resume_session(workspace_path, args.session_id)
     if snapshot is None:
-        _json({"error": "resume_not_available", "workspace_id": workspace["id"]})
+        _json({"error": "resume_not_available"})
         return 1
-    focus_session(conn, workspace["id"], snapshot["selected_session_id"])
     _json(snapshot)
     return 0
 
@@ -109,20 +72,15 @@ def command_checkpoint(args: argparse.Namespace) -> int:
 
 def command_doctor(args: argparse.Namespace) -> int:
     workspace_path = _workspace_path(args.workspace)
-    db_path = default_db_path(workspace_path)
-    settings = load_settings()
-    conn = open_db(db_path)
-    apply_migrations(conn)
-    migration_count = conn.execute("SELECT COUNT(*) AS count FROM schema_migrations").fetchone()["count"]
-    _json(
-        {
-            "db_status": "ok" if db_path.exists() else "error",
-            "config_status": "ok" if settings else "error",
-            "bridge_status": "ok",
-            "migration_status": "ok" if migration_count > 0 else "error",
-            "ok": bool(db_path.exists() and settings and migration_count > 0),
-        }
-    )
+    report = import_module("sapling.core.observability.health_report").build_health_report(workspace_path)
+    _json(report)
+    return 0
+
+
+def command_explain(args: argparse.Namespace) -> int:
+    workspace_path = _workspace_path(args.workspace)
+    explained = import_module("sapling.core.policy.explain").explain_decision(workspace_path, run_id=args.run_id)
+    _json(explained)
     return 0
 
 
@@ -162,6 +120,11 @@ def build_parser() -> argparse.ArgumentParser:
     doctor = subparsers.add_parser("doctor")
     doctor.add_argument("--workspace")
     doctor.set_defaults(func=command_doctor)
+
+    explain = subparsers.add_parser("explain")
+    explain.add_argument("run_id")
+    explain.add_argument("--workspace")
+    explain.set_defaults(func=command_explain)
 
     return parser
 
