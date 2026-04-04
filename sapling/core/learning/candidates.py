@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+from typing import Any
+
+from sapling.storage.repositories import list_candidate_skills, review_candidate_skill
+
+
+ALLOWED_CANDIDATE_STATUSES = {"candidate", "review_pending", "promoted", "dismissed", "stale"}
+
+
+def list_candidates(conn: Any, workspace_id: str, statuses: list[str] | None = None) -> list[dict[str, object]]:
+    if statuses is not None and any(not isinstance(status, str) for status in statuses):
+        raise ValueError("invalid_candidate_filter")
+    if statuses is not None and any(status not in ALLOWED_CANDIDATE_STATUSES for status in statuses):
+        raise ValueError("invalid_candidate_filter")
+    items = list_candidate_skills(conn, workspace_id, statuses)
+    return [
+        {
+            "candidate_id": item["id"],
+            "title": item["title"],
+            "status": item["status"],
+            "confidence": item["confidence"],
+            "occurrence_count": item["occurrence_count"],
+            "revision": item["revision"],
+        }
+        for item in items
+    ]
+
+
+def review_candidate(
+    conn: Any,
+    workspace_id: str,
+    candidate_id: str,
+    action: str,
+    revision: int,
+    note: str | None = None,
+    *,
+    confirmed_by_user: bool = False,
+) -> dict[str, object]:
+    if action == "promote" and (note is None or not confirmed_by_user):
+        raise ValueError("invalid_candidate_action")
+    updated = review_candidate_skill(conn, workspace_id, candidate_id, action, revision, note=note)
+    return {
+        "candidate_id": updated["id"],
+        "new_status": updated["status"],
+    }
