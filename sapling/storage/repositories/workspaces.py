@@ -50,6 +50,18 @@ def ensure_workspace_identity(workspace: WorkspaceRecord, expected_workspace_id:
         raise ValueError("workspace_ambiguous")
 
 
+def resolve_workspace_alias(
+    conn: sqlite3.Connection,
+    workspace_path: Path,
+    *,
+    expected_workspace_id: str | None = None,
+    create_if_missing: bool = False,
+) -> WorkspaceRecord:
+    workspace = resolve_workspace(conn, workspace_path, create_if_missing=create_if_missing)
+    ensure_workspace_identity(workspace, expected_workspace_id)
+    return workspace
+
+
 def resolve_workspace(conn: sqlite3.Connection, workspace_path: Path, create_if_missing: bool = True) -> WorkspaceRecord:
     existing = get_workspace(conn, workspace_path)
     if existing is not None:

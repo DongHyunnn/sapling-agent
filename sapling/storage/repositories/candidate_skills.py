@@ -35,6 +35,17 @@ def _load_list(raw: str) -> list[str]:
     return json.loads(raw)
 
 
+def _merge_unique(existing: list[str], incoming: list[str]) -> list[str]:
+    merged: list[str] = []
+    seen: set[str] = set()
+    for value in [*existing, *incoming]:
+        if value in seen:
+            continue
+        seen.add(value)
+        merged.append(value)
+    return merged
+
+
 def _row_to_record(row: sqlite3.Row) -> CandidateSkillRecord:
     return {
         "id": row["id"],
@@ -131,6 +142,91 @@ def list_candidate_skills(
     return [_row_to_record(row) for row in rows]
 
 
+def upsert_candidate_skill(
+    conn: sqlite3.Connection,
+    workspace_id: str,
+    title: str,
+    status: str,
+    confidence: float,
+    occurrence_count: int,
+    *,
+    summary: str | None = None,
+    evidence_ids: list[str] | None = None,
+    source_session_ids: list[str] | None = None,
+) -> CandidateSkillRecord:
+    existing = conn.execute(
+        "SELECT * FROM candidate_skills WHERE workspace_id = ? AND title = ?",
+        (workspace_id, title),
+    ).fetchone()
+    if existing is None:
+        return create_candidate_skill(
+            conn,
+            workspace_id,
+            title,
+            status,
+            confidence,
+            occurrence_count,
+            summary=summary,
+            evidence_ids=evidence_ids,
+            source_session_ids=source_session_ids,
+        )
+
+    current = _row_to_record(existing)
+    merged_evidence_ids = _merge_unique(current["evidence_ids"], evidence_ids or [])
+    merged_source_session_ids = _merge_unique(current["source_session_ids"], source_session_ids or [])
+    has_new_evidence = (
+        occurrence_count > current["occurrence_count"]
+        or len(merged_evidence_ids) > len(current["evidence_ids"])
+        or len(merged_source_session_ids) > len(current["source_session_ids"])
+    )
+    if current["status"] == "stale" and not has_new_evidence:
+        return current
+    next_status = current["status"] if current["status"] in {"promoted", "dismissed"} else status
+    if (
+        current["status"] == next_status
+        and current["confidence"] == confidence
+        and current["occurrence_count"] == occurrence_count
+        and current["summary"] == summary
+        and current["evidence_ids"] == merged_evidence_ids
+        and current["source_session_ids"] == merged_source_session_ids
+    ):
+        return current
+    next_revision = current["revision"] + 1
+    conn.execute(
+        """
+        UPDATE candidate_skills
+        SET status = ?, confidence = ?, occurrence_count = ?, revision = ?, summary = ?,
+            evidence_ids = ?, source_session_ids = ?
+        WHERE id = ?
+        """,
+        (
+            next_status,
+            confidence,
+            occurrence_count,
+            next_revision,
+            summary,
+            _dump_list(merged_evidence_ids),
+            _dump_list(merged_source_session_ids),
+            current["id"],
+        ),
+    )
+    _append_event(
+        conn,
+        workspace_id,
+        "candidate_skill.reinforced",
+        {
+            "candidate_id": current["id"],
+            "status": next_status,
+            "occurrence_count": occurrence_count,
+            "revision": next_revision,
+        },
+    )
+    conn.commit()
+    updated = conn.execute("SELECT * FROM candidate_skills WHERE id = ?", (current["id"],)).fetchone()
+    assert updated is not None
+    return _row_to_record(updated)
+
+
 def review_candidate_skill(
     conn: sqlite3.Connection,
     workspace_id: str,
@@ -146,6 +242,10 @@ def review_candidate_skill(
     current = _row_to_record(row)
     if current["revision"] != revision:
         raise ValueError("candidate_revision_conflict")
+    if current["status"] not in {"candidate", "review_pending"}:
+        raise ValueError("invalid_candidate_action")
+    if action == "promote" and note is None:
+        raise ValueError("invalid_candidate_action")
 
     if action == "promote":
         new_status = "promoted"
@@ -175,8 +275,10 @@ def review_candidate_skill(
         {
             "candidate_id": candidate_id,
             "action": action,
+            "previous_status": current["status"],
             "new_status": new_status,
             "revision": revision + 1,
+            "note": note,
         },
     )
     conn.commit()

@@ -78,6 +78,48 @@ class WorkspaceConventionTests(unittest.TestCase):
             self.assertEqual(len(items), 1)
             self.assertEqual(items[0]["status"], "durable")
 
+    def test_upsert_workspace_convention_preserves_retired_status_and_merges_provenance(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            workspace_path = base / "workspace"
+            workspace_path.mkdir()
+            conn = open_db(base / "state.db")
+            apply_migrations(conn)
+
+            workspace = resolve_workspace(conn, workspace_path)
+            upsert_workspace_convention(
+                conn,
+                workspace["id"],
+                "successful-pi-execution",
+                "Recent lightweight Pi tasks have succeeded consistently in this workspace.",
+                "retired",
+                0.74,
+                2,
+                "2026-04-10T00:00:00+00:00",
+                contradiction_count=1,
+                source_session_ids=["sess_1"],
+                tags=["learning", "manual-retired"],
+            )
+
+            updated = upsert_workspace_convention(
+                conn,
+                workspace["id"],
+                "successful-pi-execution",
+                "Recent lightweight Pi tasks have succeeded consistently in this workspace.",
+                "candidate",
+                0.75,
+                3,
+                "2026-04-11T00:00:00+00:00",
+                source_session_ids=["sess_2"],
+                tags=["learning", "pi"],
+            )
+
+            self.assertEqual(updated["status"], "retired")
+            self.assertEqual(updated["evidence_count"], 3)
+            self.assertEqual(updated["source_session_ids"], ["sess_1", "sess_2"])
+            self.assertEqual(updated["tags"], ["learning", "manual-retired", "pi"])
+            self.assertEqual(updated["contradiction_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
