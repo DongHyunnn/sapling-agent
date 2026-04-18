@@ -18,6 +18,12 @@ class ObservabilityTests(unittest.TestCase):
             start_session(workspace, "Bootstrap")
             report = build_health_report(workspace)
             self.assertEqual(report["db_status"], "ok")
+            self.assertEqual(report["sqlite_hardening"]["journal_mode"], "wal")
+            self.assertTrue(report["sqlite_hardening"]["foreign_keys"])
+            self.assertTrue(report["sqlite_hardening"]["busy_timeout_configured"])
+            self.assertEqual(report["sqlite_hardening"]["integrity_check"], "ok")
+            self.assertEqual(report["sqlite_hardening"]["foreign_key_violations"], 0)
+            self.assertTrue(report["sqlite_hardening"]["ok"])
             self.assertIn("runtime_handoff", report["supported_replay_fixture_types"])
 
     def test_sample_nightly_maintenance_flow(self) -> None:
