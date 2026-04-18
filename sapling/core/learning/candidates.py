@@ -6,6 +6,8 @@ from sapling.storage.repositories import list_candidate_skills, review_candidate
 
 
 ALLOWED_CANDIDATE_STATUSES = {"candidate", "review_pending", "promoted", "dismissed", "stale"}
+ACTIVE_REVIEW_QUEUE_STATUSES = ["candidate", "review_pending"]
+MAX_VISIBLE_REVIEW_CANDIDATES = 10
 
 
 def list_candidates(conn: Any, workspace_id: str, statuses: list[str] | None = None) -> list[dict[str, object]]:
@@ -13,7 +15,10 @@ def list_candidates(conn: Any, workspace_id: str, statuses: list[str] | None = N
         raise ValueError("invalid_candidate_filter")
     if statuses is not None and any(status not in ALLOWED_CANDIDATE_STATUSES for status in statuses):
         raise ValueError("invalid_candidate_filter")
-    items = list_candidate_skills(conn, workspace_id, statuses)
+    effective_statuses = ACTIVE_REVIEW_QUEUE_STATUSES if statuses is None else statuses
+    items = list_candidate_skills(conn, workspace_id, effective_statuses)
+    if statuses is None:
+        items = items[:MAX_VISIBLE_REVIEW_CANDIDATES]
     return [
         {
             "candidate_id": item["id"],
@@ -34,10 +39,8 @@ def review_candidate(
     action: str,
     revision: int,
     note: str | None = None,
-    *,
-    confirmed_by_user: bool = False,
 ) -> dict[str, object]:
-    if action == "promote" and (note is None or not confirmed_by_user):
+    if action == "promote" and note is None:
         raise ValueError("invalid_candidate_action")
     updated = review_candidate_skill(conn, workspace_id, candidate_id, action, revision, note=note)
     return {
