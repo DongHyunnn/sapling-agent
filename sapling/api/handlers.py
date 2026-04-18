@@ -220,15 +220,17 @@ def _handle_candidates_review(
     revision = payload.get("revision")
     if candidate_id is None or revision is None:
         raise ProtocolError("candidate_not_found", "candidate_not_found")
+    if isinstance(revision, bool) or not isinstance(revision, int):
+        raise ProtocolError("candidate_revision_conflict", "candidate_revision_conflict")
+    parsed_revision = revision
     try:
         reviewed = candidate_service.review_candidate(
             conn,
             workspace["id"],
             str(candidate_id),
             str(action),
-            int(revision),
+            parsed_revision,
             payload.get("note"),
-            confirmed_by_user=bool(payload.get("confirmed_by_user", False)),
         )
     except ValueError as exc:
         raise ProtocolError(str(exc), str(exc)) from exc

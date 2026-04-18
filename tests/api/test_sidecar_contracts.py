@@ -5,11 +5,44 @@ import unittest
 from pathlib import Path
 
 from sapling.api.handlers import handle_envelope
+from sapling.api.protocol import SUPPORTED_REQUEST_TYPES
 
 
 class SidecarContractTests(unittest.TestCase):
+    def test_supported_request_types_match_current_cli_led_contract_boundary(self) -> None:
+        self.assertEqual(
+            SUPPORTED_REQUEST_TYPES,
+            {
+                "session.start",
+                "resume.get",
+                "doctor.get",
+                "session.focus",
+                "workspace.pin_primary",
+                "checkpoint.create",
+                "fallback.get",
+                "decision.explain",
+                "fallback.respond",
+                "candidates.list",
+                "candidates.review",
+            },
+        )
+
     def test_invalid_request_returns_contract_error(self) -> None:
         response = handle_envelope({"version": "v1", "request_id": "req_1", "timestamp": "now", "type": "unknown", "payload": {}}, Path.cwd())
+        self.assertFalse(response["ok"])
+        self.assertEqual(response["error"]["code"], "unsupported_request_type")
+
+    def test_task_submit_request_type_remains_unsupported(self) -> None:
+        response = handle_envelope(
+            {
+                "version": "v1",
+                "request_id": "req_submit",
+                "timestamp": "now",
+                "type": "task.submit",
+                "payload": {},
+            },
+            Path.cwd(),
+        )
         self.assertFalse(response["ok"])
         self.assertEqual(response["error"]["code"], "unsupported_request_type")
 
@@ -36,6 +69,38 @@ class SidecarContractTests(unittest.TestCase):
             self.assertEqual(response["request_id"], "req_start")
             self.assertEqual(response["type"], "session.start.result")
             self.assertIn("session_id", response["payload"])
+
+    def test_doctor_get_returns_sqlite_hardening_report(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir) / "workspace"
+            workspace.mkdir()
+            started = handle_envelope(
+                {
+                    "version": "v1",
+                    "request_id": "req_start",
+                    "timestamp": "2026-03-31T00:00:00+00:00",
+                    "type": "session.start",
+                    "payload": {"workspace_ref": {"path_alias": str(workspace)}},
+                },
+                workspace,
+            )
+            self.assertTrue(started["ok"])
+
+            response = handle_envelope(
+                {
+                    "version": "v1",
+                    "request_id": "req_doctor",
+                    "timestamp": "2026-03-31T00:00:01+00:00",
+                    "type": "doctor.get",
+                    "workspace_ref": {"path_alias": str(workspace)},
+                    "payload": {},
+                },
+                workspace,
+            )
+            self.assertTrue(response["ok"])
+            self.assertEqual(response["payload"]["sqlite_hardening"]["journal_mode"], "wal")
+            self.assertTrue(response["payload"]["sqlite_hardening"]["busy_timeout_configured"])
+            self.assertTrue(response["payload"]["sqlite_hardening"]["ok"])
 
     def test_resume_get_does_not_create_workspace_when_missing(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

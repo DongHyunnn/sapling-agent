@@ -72,6 +72,8 @@ def validate_bridge_capabilities(capabilities: dict[str, BridgeCapabilityRecord]
         for contribution in capability["contributions"]:
             if contribution["kind"] not in allowed_kinds:
                 raise ValueError("bridge_capability_mismatch")
-            ownership_claims = contribution.get("ownership_claims", [])
+            ownership_claims = contribution.get("ownership_claims")
+            if not isinstance(ownership_claims, list):
+                raise ValueError("bridge_capability_mismatch")
             if any(claim in {"memory", "routing", "growth", "writeback"} for claim in ownership_claims):
                 raise ValueError("bridge_capability_mismatch")
