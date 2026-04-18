@@ -5,9 +5,10 @@ from typing import TypedDict
 
 from sapling.config.loader import load_settings, load_static_rule_ids
 from sapling.core.context.canopy_compiler import compile_canopy
+from sapling.core.learning.rule_miner import SUCCESSFUL_PI_CONVENTION_KEY, SUCCESSFUL_PI_RULE_ID
 from .scoring import RequestClassification, RequestScore, classify_request, score_request
 from sapling.storage import apply_migrations, default_db_path, open_db
-from sapling.storage.repositories import create_routing_decision, create_runtime_run, create_task, get_runtime_run, resolve_workspace
+from sapling.storage.repositories import create_routing_decision, create_runtime_run, create_task, get_runtime_run, list_workspace_conventions, resolve_workspace
 
 
 class RoutingResult(TypedDict):
@@ -78,6 +79,18 @@ def route_task(workspace_path: Path, session_id: str, task_summary: str) -> Rout
         has_history=has_history,
         static_rule_ids=load_static_rule_ids(),
     )
+    matched_rule_ids = list(selection["matched_rule_ids"])
+    learned_conventions = list_workspace_conventions(conn, workspace["id"])
+    if (
+        selection["selected_runtime"] == "pi"
+        and not classification["requires_escalation"]
+        and any(
+            item["key"] == SUCCESSFUL_PI_CONVENTION_KEY and item["status"] in {"observed", "candidate", "durable"}
+            for item in learned_conventions
+        )
+        and SUCCESSFUL_PI_RULE_ID not in matched_rule_ids
+    ):
+        matched_rule_ids.append(SUCCESSFUL_PI_RULE_ID)
 
     task = create_task(conn, workspace["id"], session_id, task_summary)
     decision = create_routing_decision(
@@ -89,7 +102,7 @@ def route_task(workspace_path: Path, session_id: str, task_summary: str) -> Rout
         selection["selected_runtime"],
         selection["reason_code"],
         selection["confidence"],
-        matched_rule_ids=selection["matched_rule_ids"],
+        matched_rule_ids=matched_rule_ids,
         considered_paths=selection["considered_paths"],
         requires_ack=selection["requires_ack"],
     )
@@ -111,5 +124,5 @@ def route_task(workspace_path: Path, session_id: str, task_summary: str) -> Rout
         "selected_runtime": selection["selected_runtime"],
         "reason_code": selection["reason_code"],
         "confidence": selection["confidence"],
-        "matched_rule_ids": selection["matched_rule_ids"],
+        "matched_rule_ids": matched_rule_ids,
     }

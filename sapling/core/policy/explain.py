@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from sapling.storage import apply_migrations, default_db_path, open_db
-from sapling.storage.repositories import get_routing_decision, resolve_decision_id_for_run, resolve_workspace
+from sapling.storage.repositories import get_routing_decision, resolve_decision_id_for_run, resolve_run_id_for_decision, resolve_workspace
 
 
 class ExplainResult(TypedDict):
@@ -35,9 +35,18 @@ def explain_decision(
     if decision_id is not None and run_id is not None:
         raise ValueError("explain_target_conflict")
 
-    conn = open_db(default_db_path(workspace_path))
+    db_path = default_db_path(workspace_path)
+    if not db_path.exists():
+        raise ValueError("workspace_not_found")
+
+    conn = open_db(db_path)
     apply_migrations(conn)
-    workspace = resolve_workspace(conn, workspace_path, create_if_missing=False)
+    try:
+        workspace = resolve_workspace(conn, workspace_path, create_if_missing=False)
+    except ValueError as error:
+        if str(error) == "workspace_attach_failed":
+            raise ValueError("workspace_not_found") from error
+        raise
     if run_id is not None:
         resolved = resolve_decision_id_for_run(conn, run_id)
         if resolved is None:
@@ -46,7 +55,13 @@ def explain_decision(
     assert decision_id is not None
     decision = get_routing_decision(conn, decision_id)
     if decision is None or decision["workspace_id"] != workspace["id"]:
+        if run_id is not None:
+            raise ValueError("run_not_resolved")
         raise ValueError("decision_not_found")
+    if run_id is None:
+        run_id = resolve_run_id_for_decision(conn, decision_id)
+        if run_id is None:
+            raise ValueError("decision_not_explainable")
     return {
         "decision_id": decision["id"],
         "run_id": run_id,
