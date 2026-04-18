@@ -13,10 +13,14 @@ Sapling은 **사용자와 함께 성장하는 에이전트 시스템**이다. �
 
 AI agent에게 바로 먹일 때는 아래 순서로 입력한다.
 
-1. `MASTER_SPEC.md`
-2. `AGENTS.md`
-3. `docs/11_ai_agent_bootstrap.md`
-4. 필요한 경우 `parts/` 디렉터리 전체
+상세 설계 문서와 작업 분해 문서는 주로 `sapling-spec-bundle/` 아래에 있다. 다만 repo-root `MASTER_SPEC.md` 와 `AGENTS.md` 는 계속 미러이자 진입점으로 유지된다.
+
+정확한 canonical read order 는 `sapling-spec-bundle/docs/11_ai_agent_bootstrap.md` 와 `sapling-spec-bundle/docs/15_session_handoff_index.md` 를 따른다. 아래 목록은 빠른 진입용 포인터다.
+
+1. `AGENTS.md`
+2. `MASTER_SPEC.md`
+3. `sapling-spec-bundle/docs/11_ai_agent_bootstrap.md`
+4. 필요한 경우 `sapling-spec-bundle/parts/` 디렉터리 전체
 
 ## 핵심 용어
 

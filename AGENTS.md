@@ -2,11 +2,14 @@
 
 ## Project Identity
 
-이 저장소는 **Sapling** 프로젝트를 위한 설계 및 구현 저장소다.
+이 저장소는 **Sapling**의 설계 문서와 초기 Python 구현을 함께 담는 저장소다.
 
 > Sapling은 사용자의 작업과 함께 성장하는 지속형 에이전트 시스템이다.
 
-현재 저장소는 구현 코드보다 **명세와 작업 분해 문서가 중심인 spec-first repo** 다.
+현재 상태는 **spec-first + bootstrap implementation** 이다.
+- `sapling-spec-bundle/` 는 설계 근거와 작업 분해를 담는 문서 번들이다.
+- `sapling/` 는 현재 동작하는 Python 패키지다.
+- `tests/`, `configs/`, `migrations/` 는 계획 문서가 아니라 실제 구현 표면이다.
 
 ## Repository Topology
 
@@ -15,7 +18,12 @@
 ├── AGENTS.md
 ├── MASTER_SPEC.md
 ├── README.md
-└── sapling-spec-bundle/
+├── pyproject.toml
+├── configs/               # repo-root runtime policy/config inputs
+├── migrations/            # SQLite schema evolution
+├── sapling/               # live Python package
+├── tests/                 # subsystem-mirrored test suite
+└── sapling-spec-bundle/   # design/spec authority bundle
     ├── AGENTS.md
     ├── MASTER_SPEC.md
     ├── README.md
@@ -24,72 +32,102 @@
     └── schemas/
 ```
 
-- 루트와 `sapling-spec-bundle/` 의 `AGENTS.md`, `MASTER_SPEC.md`, `README.md` 는 현재 동일한 미러 사본이다.
-- 실제 중첩 경계는 `sapling-spec-bundle/` 아래에서 시작된다.
-
 ## Precedence
 
 - 기본 규칙은 **nearest AGENTS.md wins** 다.
-- 루트 `AGENTS.md` 는 저장소 전체 공통 원칙과 작업 순서를 정의한다.
-- `sapling-spec-bundle/AGENTS.md` 는 번들 내부 작업 시 적용되는 로컬 규칙을 추가한다.
-- 더 깊은 하위 규칙은 부모 내용을 반복하지 말고 **local delta** 만 적는다.
+- 루트 `AGENTS.md` 는 저장소 전체 공통 원칙과 루트 수준 경계를 정의한다.
+- `sapling-spec-bundle/AGENTS.md` 는 spec bundle 내부 문서 작업 시 우선한다.
+- 새 하위 AGENTS 는 부모 내용을 반복하지 말고 **local delta** 만 적는다.
 
 ## Mandatory Principles
 
 1. **Growth first**
-   - 모든 설계는 "다음 세션에서 더 나은 선택을 하게 만드는가?"를 기준으로 평가한다.
-   - 단순 기능 추가보다 학습 경로를 우선한다.
+   - 모든 변경은 “다음 세션의 선택이 더 좋아지는가?” 기준으로 평가한다.
+   - free-form 메모보다 재사용 가능한 typed asset 을 우선한다.
 
 2. **Default light, escalate when needed**
-   - 기본 경량 경로는 Pi 계열 런타임을 사용한다.
-   - 복잡도, 리스크, 병렬성 요구가 높을 때만 OMO 계열 멀티에이전트 실행으로 승격한다.
+   - 기본 경로는 Pi 성격의 경량 실행이다.
+   - Grove/OMO 성격의 승격은 명시적 이유가 있을 때만 사용한다.
 
 3. **Persistent memory is core infra**
-   - 사용자 선호, 프로젝트 규칙, 이전 세션 핵심 상태는 반드시 보존 가능한 구조화 스토리지에 저장한다.
-   - 프롬프트에 큰 텍스트를 누적하는 방식만으로 상태를 유지하지 않는다.
+   - durable state 는 `.sapling/state.db` 와 migration-managed schema 를 통해 관리한다.
+   - 장기 상태를 프롬프트 누적으로만 유지하려 하지 않는다.
 
-4. **Clean interfaces between layers**
-   - Core, runtime, orchestration, storage, learning 계층을 명확히 분리한다.
-   - OMO에서 가져오는 아이디어와 Pi/Hermes 계열 영감을 분리하여 구현한다.
+4. **Config owns defaults**
+   - repo-root `configs/*.yaml` 이 기본 정책과 bridge metadata 를 소유한다.
+   - 학습 결과가 static config 를 몰래 덮어쓰는 구조를 만들지 않는다.
 
 5. **Explainable routing**
-   - 어떤 런타임/스킬/검증기를 선택했는지 이유를 항상 로그로 남긴다.
+   - runtime/mode 선택 이유는 record 와 explain surface 로 추적 가능해야 한다.
 
 ## Read Order
 
-1. `MASTER_SPEC.md`
-2. `AGENTS.md`
-3. `sapling-spec-bundle/docs/11_ai_agent_bootstrap.md`
-4. 관련 `sapling-spec-bundle/parts/*.md`
+### 구현 작업 전
+1. `AGENTS.md`
+2. 관련 로컬 `AGENTS.md`
+3. `MASTER_SPEC.md`
+4. `sapling-spec-bundle/docs/12_v1_contracts.md`
+5. `sapling-spec-bundle/docs/13_v1_implementation_plan.md`
+6. 관련 `sapling-spec-bundle/parts/*.md`
+7. 수정 대상 코드와 해당 테스트
+
+### spec bundle 편집 전
+1. 가장 가까운 `sapling-spec-bundle/**/AGENTS.md`
+2. 관련 `parts/*.md`
+3. 관련 `docs/*.md`
 
 ## Where To Look
 
 | Task | Location | Notes |
 |---|---|---|
-| 제품 정체성, 목표, 구현 순서 | `MASTER_SPEC.md` | 루트/번들 미러 동일 |
-| 작업 원칙, 금지사항 | `AGENTS.md` | 저장소 전역 기본 규칙 |
-| 빠른 온보딩, 핵심 용어 | `README.md` | Roots/Rings/Branches/Canopy 용어집 |
-| 세부 설계 문서 | `sapling-spec-bundle/docs/` | 아키텍처, 라우팅, 데이터, 운영 |
-| 구현 파트 분해 | `sapling-spec-bundle/parts/` | Goal / Deliverables / Acceptance criteria |
-| typed 예시 계약 | `sapling-spec-bundle/schemas/` | policy/handoff/knowhow JSON 예시 |
+| 제품 정체성 / 목표 / 구현 순서 | `MASTER_SPEC.md` | 루트와 번들 미러 동일 |
+| 구현 코드 진입점 | `sapling/cli.py`, `sapling/api/server.py` | CLI + sidecar HTTP surface |
+| config 로드 / 정적 정책 | `sapling/config/loader.py`, `configs/*.yaml` | repo-root YAML 을 stem-key 로 로드 |
+| DB bootstrap / migrations | `sapling/storage/db.py`, `sapling/storage/migrate.py`, `migrations/*.sql` | SQLite + schema_migrations |
+| 저장소 façade | `sapling/storage/repositories/__init__.py` | persistence entry hub |
+| 라우팅 / explain | `sapling/core/policy/` | scoring, selection, explanation |
+| session / resume | `sapling/core/sessions/`, `sapling/core/resume/` | workspace resume surface |
+| bridge capability | `sapling/bridges/gateway_bridge/` | host-brokered bridge metadata |
+| 실제 테스트 스타일 | `tests/` | subsystem 별 `unittest` + tempdir 패턴 |
+| 설계 근거 / 계약 | `sapling-spec-bundle/docs/12_v1_contracts.md` | v1 contract layer |
+| 구현 slice / 순서 | `sapling-spec-bundle/docs/13_v1_implementation_plan.md`, `sapling-spec-bundle/parts/` | work breakdown |
 
 ## Working Rules
 
-- 구현 전에는 먼저 `MASTER_SPEC.md` 와 관련 `parts/*.md` 를 읽는다.
-- 구현 우선순위는 문서에 적힌 순서를 따른다.
-  1. 데이터 모델
-  2. 인터페이스 계약
-  3. 최소 실행 루프
-  4. 평가/관측성
-- 일회성 해킹보다 재사용 가능한 구조를 우선한다.
-- 설정과 정책은 코드에 하드코딩하지 말고 가능한 한 구성 파일로 분리한다.
-- 장기 상태와 성장 결과는 free-form 텍스트가 아니라 가능한 한 typed structure 로 남긴다.
+- 구현 전에 관련 spec 과 해당 코드/테스트를 **둘 다** 읽는다.
+- 루트 문서가 오래되었을 수 있으니, 현재 repo reality 는 실제 파일 트리를 기준으로 판단한다.
+- 설정과 정책은 가능한 한 `configs/*.yaml` 에 둔다.
+- migration 이 필요한 storage 변경은 SQL 과 repository/test 를 함께 갱신한다.
+- CLI/API contract 변경 시 handler/protocol/test 를 함께 맞춘다.
+- typed structure 예시는 prose 로 흐리지 말고 유지한다.
 
 ## Current Repo Reality
 
-- 현재 저장소에는 구현 코드, 테스트 하네스, CI 설정이 없다.
-- 문서에 나오는 `sapling/`, `apps/`, `configs/`, `tests/`, `migrations/` 는 **계획된 구조** 다.
-- 문서에 적힌 CLI와 config 파일 이름은 **계획된 인터페이스** 이며 아직 구현된 명령으로 취급하면 안 된다.
+- 이 저장소에는 이미 구현 코드가 있다: `sapling/` Python 패키지, CLI, sidecar server, storage/repository layer.
+- 테스트도 이미 있다: `tests/` 아래 `api`, `bridges`, `cli`, `config`, `core`, `evals`, `storage` 로 나뉜다.
+- repo-managed CI 는 아직 없다. `.github/workflows/`, `tox`, `nox`, `Makefile` 은 없다.
+- packaging 은 아직 source-checkout 중심이다. runtime 이 repo-root `configs/` 와 `migrations/` 를 직접 읽는다.
+- `sapling-spec-bundle/` 문서에 나오는 일부 경로(`apps/`, `skills/`, `prompts/`, 일부 runtime tree)는 아직 목표 구조일 수 있다. 현재 구현과 문서를 혼동하지 않는다.
+
+## Commands That Actually Exist
+
+```bash
+python -m pip install -e .
+python -m pytest
+sapling start --workspace <path>
+sapling resume --workspace <path>
+sapling doctor --workspace <path>
+python -m sapling.api.server --workspace-root <path>
+```
+
+## Anti-Patterns Here
+
+- 문서의 planned surface 를 현재 구현 사실처럼 쓰기
+- `configs/`, `migrations/`, `tests/` 를 아직 없는 구조로 취급하기
+- bridge/extension 이 memory, routing, growth ownership 을 가져가게 만들기
+- learned state 로 static config 를 암묵적으로 덮어쓰기
+- typed contract / replay artifact / schema example 을 prose 로 바꾸기
+- spec 문서만 보고 구현을 추정하고 실제 코드/테스트를 읽지 않기
 
 ## Non-goals for Early MVP
 

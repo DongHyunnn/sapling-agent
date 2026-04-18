@@ -252,10 +252,13 @@ Required:
 Optional:
 - `completed_at`
 - `outcome_summary`
+- `changed_files`
 
 Rules:
 - one `run_id` must resolve to exactly one `decision_id` in v1 explain flow
 - `sapling explain <run_id>` 는 이 매핑을 사용해 routing rationale 을 조회한다
+- `changed_files` 는 successful runtime write 가 실제로 바꾼 relative file paths 를 durable typed list 로 기록한다
+- downstream resume visibility 는 `changed_files` 를 사용해 `last_active_files` 를 구성하며, `outcome_summary` prose parsing 에 의존하지 않는다
 
 Status enum:
 - `pending`
